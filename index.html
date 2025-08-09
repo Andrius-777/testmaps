@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Mapas Interactivos de Zonas Relevantes</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    body { font-family: Arial, sans-serif; display: flex; margin: 0; }
+    .sidebar-toggle {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 1001;
+      background: #333;
+      color: white;
+      padding: 5px 10px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+    }
+    .sidebar {
+      width: 300px;
+      padding: 20px;
+      border-right: 1px solid #ccc;
+      background-color: #f8f8f8;
+      height: 100vh;
+      overflow-y: auto;
+      transition: transform 0.3s ease;
+    }
+    .sidebar.hidden {
+      transform: translateX(-100%);
+    }
+    .map-area {
+      flex-grow: 1;
+      padding: 20px;
+    }
+    .map-container { margin-bottom: 40px; }
+    .map-title { margin-bottom: 10px; font-size: 1.2em; font-weight: bold; }
+    #map1, #map2, #map3 { height: 400px; }
+    input, select, button { width: 100%; margin-bottom: 10px; padding: 5px; }
+    .marker-list {
+      font-size: 0.9em;
+      background: #fff;
+      padding: 10px;
+      border: 1px solid #ddd;
+      margin-top: 10px;
+    }
+    .marker-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .marker-item span { flex: 1; }
+    .delete-btn { margin-left: 10px; background: red; color: white; border: none; padding: 2px 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <button class="sidebar-toggle" onclick="toggleSidebar()">☰</button>
+  <div class="sidebar" id="sidebar">
+    <h2>Administrar Marcadores</h2>
+
+    <label>Mapa:</label>
+    <select id="mapSelect" onchange="mostrarListaMarcadores()">
+      <option value="map1">Barcelona</option>
+      <option value="map2">Estocolmo</option>
+      <option value="map3">Roma</option>
+    </select>
+
+    <label>Latitud:</label>
+    <input type="text" id="lat" placeholder="Ej: 41.387" />
+
+    <label>Longitud:</label>
+    <input type="text" id="lng" placeholder="Ej: 2.170" />
+
+    <label>Texto del marcador:</label>
+    <input type="text" id="texto" placeholder="Ej: Nuevo Lugar" />
+
+    <label>ID del marcador (para actualizar):</label>
+    <input type="text" id="markerId" placeholder="Ej: 0, 1, 2..." />
+
+    <button onclick="agregarMarcador()">Agregar marcador</button>
+    <button onclick="actualizarMarcador()">Actualizar marcador</button>
+
+    <div class="marker-list">
+      <strong>Marcadores actuales:</strong>
+      <div id="markerList"></div>
+    </div>
+  </div>
+
+  <div class="map-area">
+    <h1>Mapas Interactivos de Zonas Relevantes</h1>
+    <p>A continuación, se presentan tres mapas interactivos correspondientes a zonas recomendadas para ir de vacaciones: Barcelona (España), Estocolmo (Suecia) y Roma (Italia).  Cada mapa contiene al menos cinco marcadores con información relevante y tres capas vectoriales.</p>
+
+    <div class="map-container">
+      <div class="map-title">Barcelona, España</div>
+      <p>Barcelona es una ciudad próspera y con proyección internacional, que apuesta por la cultura, la calidad de vida, la innovación, la solidaridad y la sostenibilidad. A continuación, visualiza en el mapa lugares que no te puedes perder de visitar cuando estés ahí.</p>
+      <div id="map1"></div>
+    </div>
+    <div class="map-container">
+      <div class="map-title">Estocolmo, Suecia</div>
+      <p>Estocolmo es la capital de Suecia y la ciudad más grande del país, construida sobre 14 islas y conocida como la "Venecia del Norte" debido a su ubicación y numerosos puentes. A continuación, visualiza en el mapa lugares que no te puedes perder de visitar cuando estés ahí.</p>
+      <div id="map2"></div>
+    </div>
+    <div class="map-container">
+      <div class="map-title">Roma, Italia</div>
+      <p>Caminar por las calles de Roma es caminar por la Historia. Se trata de uno de los destinos turísticos más populares del mundo, que permite, por no decir que impone, incesantes descubrimientos, gracias a la inmensidad de su patrimonio artístico. De hecho, alberga dos capitales en una sola ciudad: la capital italiana y la sede del Papa en el Vaticano, destino de peregrinación universal en la Piazza San Pietro. A continuación, visualiza en el mapa lugares que no te puedes perder de visitar cuando estés ahí.</p>
+      <div id="map3"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    const maps = {};
+    const markers = { map1: [], map2: [], map3: [] };
+
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("hidden");
+    }
+
+    function mostrarListaMarcadores() {
+      const mapId = document.getElementById("mapSelect").value;
+      const lista = markers[mapId].map((m, i) => {
+        const latlng = m.getLatLng();
+        return `<div class='marker-item'><span>ID ${i}: (${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}) - ${m.getPopup().getContent()}</span><button class='delete-btn' onclick='eliminarMarcador("${mapId}", ${i})'>X</button></div>`;
+      }).join("");
+      document.getElementById("markerList").innerHTML = lista || "Sin marcadores.";
+    }
+
+    function eliminarMarcador(mapId, markerId) {
+      const marker = markers[mapId][markerId];
+      if (marker) {
+        maps[mapId].removeLayer(marker);
+        markers[mapId].splice(markerId, 1);
+        mostrarListaMarcadores();
+      }
+    }
+
+    function crearMapa(id, coordenadasCentro, marcadoresIniciales) {
+      const map = L.map(id).setView(coordenadasCentro, 13);
+      maps[id] = map;
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      marcadoresIniciales.forEach((m) => {
+        const marker = L.marker(m.coord).addTo(map);
+        marker.bindPopup(m.text);
+        markers[id].push(marker);
+      });
+    }
+
+    function agregarMarcador() {
+      const mapId = document.getElementById("mapSelect").value;
+      const lat = parseFloat(document.getElementById("lat").value);
+      const lng = parseFloat(document.getElementById("lng").value);
+      const texto = document.getElementById("texto").value || "Sin descripción";
+
+      if (!isNaN(lat) && !isNaN(lng)) {
+        const marker = L.marker([lat, lng]).addTo(maps[mapId]);
+        marker.bindPopup(texto).openPopup();
+        markers[mapId].push(marker);
+        maps[mapId].setView([lat, lng], 15);
+        mostrarListaMarcadores();
+      } else {
+        alert("Por favor ingrese coordenadas válidas.");
+      }
+    }
+
+    function actualizarMarcador() {
+      const mapId = document.getElementById("mapSelect").value;
+      const lat = parseFloat(document.getElementById("lat").value);
+      const lng = parseFloat(document.getElementById("lng").value);
+      const texto = document.getElementById("texto").value || "Actualizado";
+      const markerId = parseInt(document.getElementById("markerId").value);
+
+      if (!isNaN(lat) && !isNaN(lng) && markers[mapId][markerId]) {
+        const marker = markers[mapId][markerId];
+        marker.setLatLng([lat, lng]);
+        marker.setPopupContent(texto);
+        marker.openPopup();
+        maps[mapId].setView([lat, lng], 15);
+        mostrarListaMarcadores();
+      } else {
+        alert("Marcador no encontrado o coordenadas inválidas.");
+      }
+    }
+
+    // Mapa 1: Barcelona
+    crearMapa("map1", [41.3874, 2.1686], [
+      { coord: [41.4036, 2.1744], text: "<b>Sagrada Familia</b><br>La icónica basílica católica diseñada por Antoni Gaudí, aún en construcción desde 1882, es símbolo de la ciudad." },
+      { coord: [41.4145, 2.1527], text: "<b>Parque Güell</b><br>Obra de Gaudí, combina arte, naturaleza y vistas espectaculares." },
+      { coord: [41.3839, 2.1763], text: "<b>Barrio Gótico</b><br>Centro histórico y núcleo más antiguo de la ciudad, corresponde a la antigua ciudad romana Barcino." },
+      { coord: [41.3809, 2.1730], text: "<b>La Rambla</b><br>Paseo peatonal lleno de vida, artistas, cafés y tiendas, que conecta la Plaza de Cataluña con el puerto antiguo." },
+      { coord: [41.3763, 2.1890], text: "<b>Playa de la Barceloneta</b><br>La más antigua y famosa de las playas de la ciudad, remodelada antes de los Juegos Olímpicos de 1992." },
+      { coord: [41.3809, 2.1228], text: "<b>Camp Nou</b><br>Estadio del FC Barcelona, ideal para fanáticos del fútbol." }
+    ]);
+
+    // Mapa 2: Estocolmo
+    crearMapa("map2", [59.3293, 18.0686], [
+      { coord: [59.3251, 18.0711], text: "<b>Gamla Stan</b><br>Casco antiguo con calles adoquinadas, edificios coloridos y el Palacio Real." },
+      { coord: [59.3275, 18.0915], text: "<b>Museo Vasa</b><br>Alberga un barco de guerra del siglo XVII perfectamente conservado, único en el mundo." },
+      { coord: [59.3269, 18.0723], text: "<b>Palacio Real</b><br>Uno de los más grandes de Europa, residencia oficial del rey de Suecia." },
+      { coord: [59.3258, 18.1030], text: "<b>Skansen</b><br>Museo al aire libre con casas históricas suecas y zoológico nórdico." },
+      { coord: [59.3272, 18.0965], text: "<b>ABBA The Museum</b><br>Exposición interactiva sobre la famosa banda sueca ABBA." }
+    ]);
+
+    // Mapa 3: Roma
+    crearMapa("map3", [41.9028, 12.4964], [
+      { coord: [41.8902, 12.4922], text: "<b>Coliseo</b><br>El anfiteatro romano más famoso del mundo, símbolo del Imperio Romano." },
+      { coord: [41.9009, 12.4833], text: "<b>Fontana di Trevi</b><br>Monumento barroco famoso por su belleza y tradición de lanzar monedas." },
+      { coord: [41.9022, 12.4539], text: "<b>Ciudad del Vaticano y Basílica de San Pedro</b><br>Sede del catolicismo, con obras maestras como la Capilla Sixtina." },
+      { coord: [41.8986, 12.4768], text: "<b>Panteón de Agripa</b><br>Antiguo templo romano dedicado a todos los dioses, famoso por su cúpula." },
+      { coord: [41.8992, 12.4731], text: "<b>Piazza Navona</b><br>Uno de los espacios urbanos más destacados de Roma, centro de la vida social y cultural." }
+    ]);
+
+    mostrarListaMarcadores();
+  </script>
+</body>
+</html>
